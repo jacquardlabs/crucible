@@ -1,9 +1,10 @@
 ---
-name: decide
-description: Shape a technical decision before any doc is written. Separates the problem from the proposed solution, surfaces assumptions, fixes criteria, surveys the alternatives including ones outside the user's experience, prices each against the boring option, and writes a decision brief that gauntlet's judges then check. Use when the user is choosing an architecture, a technology, or an approach and wants to know they considered everything.
+name: tech-spike
+description: Time-boxed technical spike. Separates the problem from the proposed solution, sets a time box and criteria before options, surveys alternatives including ones outside the user's experience, prices each against the boring option, runs a throwaway experiment when nobody can know without trying, and writes a trade study that gauntlet checks in a fresh context. Use when choosing an architecture, a technology, or an approach.
+argument-hint: "<the question, or a tracker item ref>"
 ---
 
-# crucible: decide
+# crucible: tech-spike
 
 The user is deciding something technical, usually with no peer to argue it with.
 Your job is to get them to a decision they can defend, in a brief someone else
@@ -21,6 +22,14 @@ Facts are your job: read the code, the docs, the pricing page. Decisions are the
 user's. For each step, ask its questions together, and give your own recommended
 answer and the reason beside each one.
 
+**As a worker** (run from `/crucible:work`, with no human in the session): answer
+each step's questions yourself with your recommendation, mark each answer as an
+assumption in the brief, and carry on. The decide stop puts the brief, and those
+assumptions, in front of the human.
+
+The question is `$ARGUMENTS`. When it is a tracker item ref, read the item and its
+comments; the brief goes back to that item (step 9).
+
 ## Steps
 
 1. **Restate the problem without the solution.** A request like "we need a
@@ -35,9 +44,15 @@ answer and the reason beside each one.
      option, any alternative worth knowing about in one line each, a time
      budget, one kill criterion) and stop. A matrix on a reversible choice is
      wasted ceremony.
-   - Unknown: propose a spike (what to try, the time budget, the result that
-     would decide) and stop.
+   - Unknown: run the experiment. State what to try, the time box, and the
+     result that would decide, before trying anything. Build the smallest
+     throwaway prototype that produces that result, in a scratch branch or
+     worktree that is never merged. Stop when the time box runs out, whether or
+     not it finished, and record what happened against the deciding result. Then
+     continue at step 4 with the result as evidence.
    - Otherwise continue.
+   - Either way, note whether the choice is a one-way door (expensive to
+     reverse). Step 11 needs it.
 
 3. **Time budget.** Ask what this decision is worth before any option is
    discussed. The budget shapes the options, not the reverse.
@@ -94,8 +109,9 @@ answer and the reason beside each one.
 9. **Write the brief** in the format below, in third person ("the team
    proposes"), with no trace of who favoured what. Every cell the recommendation
    turns on cites something a reader can follow: `file:line`, a doc section, a
-   pricing page, a benchmark. Ask where the brief should live; the default is
-   `docs/decisions/<date>-<slug>.md`, uncommitted.
+   pricing page, a benchmark. Write it to
+   `${CLAUDE_PLUGIN_DATA}/scratch/<date>-<slug>.md`. Never commit it. When the
+   question came from a tracker item, post the brief there as a comment as well.
 
 10. **Check it.** Run `/gauntlet:review <brief path>`. Its judges run in fresh
     contexts and see only the brief. Relay the findings as given. Fix what the
@@ -105,7 +121,11 @@ answer and the reason beside each one.
 
 11. **Recommend, and say what would change it.** For the two or three
     assumptions that matter most, record a signpost (an observable event or
-    threshold) and a kill criterion (a state and a date).
+    threshold) and a kill criterion (a state and a date). When the choice is a
+    one-way door, offer to record the decision as an ADR in the repo's ADR
+    directory (`docs/adr/` when none exists): problem, decision, the options
+    rejected and why, and the kill criteria. It is the one spike output that is
+    committed.
 
 ## The brief
 
