@@ -16,7 +16,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import journal  # sys.path must be set first
@@ -48,6 +48,8 @@ def summary(values: List[float]) -> Dict[str, float]:
 def select(records: Iterable[dict], repo: Optional[str], since: Optional[datetime]) -> List[dict]:
     chosen = []
     for record in records:
+        if journal.validate(record):
+            continue
         if repo and record.get("repo") != repo:
             continue
         ts = parse_ts(record.get("ts", ""))
@@ -127,14 +129,22 @@ def outcomes(records: List[dict]) -> dict:
     return dict(Counter(str(r.get("result", "?")) for r in records if r["event"] == "outcome"))
 
 
-def stalled(records: List[dict], now: datetime, stale: timedelta) -> List[dict]:
-    """Items whose last event is a start or a stop older than the stale window."""
+WORKER_STALL = ("dispatch", "stage_start", "hold")
+HUMAN_WAIT = ("stop",)
+
+
+def stalled(records: List[dict], now: datetime, stale: timedelta, kinds: Tuple[str, ...]) -> List[dict]:
+    """Items whose last event is one of `kinds` and older than the stale window.
+
+    WORKER_STALL: a worker was started, or held, and nothing followed. Restart or drop.
+    HUMAN_WAIT: a card is waiting on the human. Not a restart; the human is the queue.
+    """
     last: Dict[tuple, dict] = {}
     for r in records:
         last[(r["repo"], r["item"])] = r
     found = []
     for (repo, item), r in sorted(last.items()):
-        if r["event"] in ("stage_start", "stop", "dispatch") and now - r["_ts"] > stale:
+        if r["event"] in kinds and now - r["_ts"] > stale:
             found.append(
                 {
                     "repo": repo,
@@ -158,7 +168,8 @@ def report(records: List[dict], now: datetime, stale: timedelta) -> dict:
         "rework": rework(records),
         "outcomes": outcomes(records),
         "holds": sum(1 for r in records if r["event"] == "hold"),
-        "stalled": stalled(records, now, stale),
+        "stalled": stalled(records, now, stale, WORKER_STALL),
+        "waiting_long": stalled(records, now, stale, HUMAN_WAIT),
     }
 
 
@@ -174,12 +185,14 @@ def markdown(data: dict) -> str:
     )
     for title, body in sections:
         out += [f"## {title}", "```json", json.dumps(body, indent=2, sort_keys=True), "```", ""]
-    out += [f"## Stalled ({len(data['stalled'])})"]
-    out += [
-        f"- {s['repo']} {s['item']}: {s['last_event']} at {s['stage']}, {s['age_h']}h ago"
-        for s in data["stalled"]
-    ] or ["- none"]
-    out += ["", f"Backpressure holds: {data['holds']}"]
+    for key, title in (("stalled", "Stalled workers"), ("waiting_long", "Cards waiting on you")):
+        out += [f"## {title} ({len(data[key])})"]
+        out += [
+            f"- {s['repo']} {s['item']}: {s['last_event']} at {s['stage']}, {s['age_h']}h ago"
+            for s in data[key]
+        ] or ["- none"]
+        out.append("")
+    out += [f"Backpressure holds: {data['holds']}"]
     return "\n".join(out) + "\n"
 
 

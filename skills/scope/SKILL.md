@@ -50,7 +50,8 @@ Interactively, file on the user's approval. As a worker, file nothing now: the
 `fan-out` stage runs this step after the human approves the cut.
 
 1. Update the initiative's body with the outcome line and the list of deliverables.
-2. Create each deliverable as a sub-item labeled `crucible:deliverable`, its body
+2. Create each deliverable as a sub-item labeled `crucible:deliverable` and
+   `crucible:scoped`, its body
    holding outcome, acceptance, areas, and depends-on. Nothing smaller than a
    deliverable goes in the tracker.
 3. Record each split: `J --event split --field reason=<reason>` once per split, and

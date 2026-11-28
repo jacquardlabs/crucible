@@ -75,12 +75,14 @@ def test_stalled_flags_old_starts_and_unanswered_stops_only():
         _r("act", item="#3", hours=1, card="d"),
         _r("stage_start", item="#4", hours=95, stage="fix"),
     ])
-    found = retro.stalled(rows, T0 + timedelta(hours=96), timedelta(days=3))
-    assert [s["item"] for s in found] == ["#1", "#2"]
+    now, stale = T0 + timedelta(hours=96), timedelta(days=3)
+    assert [s["item"] for s in retro.stalled(rows, now, stale, retro.WORKER_STALL)] == ["#1"]
+    assert [s["item"] for s in retro.stalled(rows, now, stale, retro.HUMAN_WAIT)] == ["#2"]
 
 
-def test_select_filters_repo_and_window_and_drops_bad_timestamps():
-    raw = [_r("pr", hours=0), {**_r("pr", hours=48), "repo": "x/y"}, {**_r("pr"), "ts": "garbage"}]
+def test_select_filters_repo_and_window_and_drops_bad_records():
+    no_event = {k: v for k, v in _r("pr").items() if k != "event"}
+    raw = [_r("pr", hours=0), {**_r("pr", hours=48), "repo": "x/y"}, {**_r("pr"), "ts": "garbage"}, no_event]
     assert len(retro.select(raw, "o/r", None)) == 1
     assert len(retro.select(raw, None, T0 + timedelta(hours=1))) == 1
 
@@ -89,6 +91,47 @@ def test_markdown_renders_an_empty_journal():
     data = retro.report([], T0, timedelta(days=3))
     text = retro.markdown(data)
     assert "0 events across 0 items" in text and "- none" in text
+
+
+def test_outcomes_and_holds_are_counted():
+    rows = _records([
+        _r("outcome", result="merged"),
+        _r("outcome", item="#2", result="merged"),
+        _r("outcome", item="#3", result="closed"),
+        _r("hold", item="#4", waiting=7),
+    ])
+    data = retro.report(rows, T0, timedelta(days=3))
+    assert data["outcomes"] == {"merged": 2, "closed": 1}
+    assert data["holds"] == 1
+
+
+def test_markdown_renders_populated_sections():
+    rows = _records([
+        _r("stage_start", item="#1", hours=0, stage="build"),
+        _r("stop", item="#2", hours=0, card="c", stop="review"),
+        _r("review", item="#3", lane="code-auditor", raised=2, fixed=1, declined=1),
+    ])
+    text = retro.markdown(retro.report(rows, T0 + timedelta(days=5), timedelta(days=3)))
+    assert "o/r #1: stage_start at build" in text
+    assert "o/r #2: stop" in text
+    assert "code-auditor" in text
+
+
+def test_cli_json_with_no_window():
+    import contextlib
+    import io
+    import json
+    import tempfile
+
+    sys.path.insert(0, str(REPO / "scripts"))
+    import journal
+
+    with tempfile.TemporaryDirectory() as d:
+        journal.append(d, {"event": "pr", "repo": "o/r", "item": "#1", "ts": "2020-01-01T00:00:00Z"})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert retro.main(["--dir", d, "--json", "--days", "0"]) == 0
+        assert json.loads(out.getvalue())["events"] == 1
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional
+from typing import Dict, Iterator, List, Optional, Union
 
 FILENAME = "journal.jsonl"
 EVENTS = (
@@ -37,6 +37,11 @@ EVENTS = (
     "outcome",
 )
 REQUIRED = ("event", "repo", "item")
+# Only these fields are counted, so only these become numbers or booleans.
+# Everything else (card ids, stages, refs) stays a string: an all-digit card id
+# coerced to an int would never join back to its stop.
+NUMERIC = ("raised", "verified", "fixed", "declined", "round", "lines", "number", "waiting")
+BOOLEAN = ("round_cap_hit",)
 
 
 def journal_path(data_dir: str) -> Path:
@@ -47,13 +52,17 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def coerce(value: str):
-    """Numbers stay numbers so retro can sum them; everything else is a string."""
-    if re.fullmatch(r"-?\d+", value):
-        return int(value)
-    if re.fullmatch(r"-?\d+\.\d+", value):
-        return float(value)
-    if value in ("true", "false"):
+def coerce(key: str, value: str) -> Union[int, float, bool, str]:
+    """Counted fields become numbers so retro can sum them; every other field is a string."""
+    if key in NUMERIC:
+        if re.fullmatch(r"-?\d+", value):
+            return int(value)
+        if re.fullmatch(r"-?\d+\.\d+", value):
+            return float(value)
+        raise ValueError(f"field {key} must be a number, got {value!r}")
+    if key in BOOLEAN:
+        if value not in ("true", "false"):
+            raise ValueError(f"field {key} must be true or false, got {value!r}")
         return value == "true"
     return value
 
@@ -64,7 +73,9 @@ def parse_fields(pairs: Optional[List[str]]) -> Dict[str, object]:
         key, sep, value = pair.partition("=")
         if not sep or not key:
             raise ValueError(f"field {pair!r} is not key=value")
-        fields[key] = coerce(value)
+        if key in (*REQUIRED, "ts"):
+            raise ValueError(f"field {key} is set by its own flag, not --field")
+        fields[key] = coerce(key, value.strip())
     return fields
 
 
@@ -80,6 +91,7 @@ def append(data_dir: str, event: dict) -> dict:
     if errors:
         raise ValueError("; ".join(errors))
     record = {"ts": event.get("ts") or now(), **{k: v for k, v in event.items() if k != "ts"}}
+    record["item"] = str(record["item"]).strip()
     path = journal_path(data_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:

@@ -12,7 +12,8 @@ stage to run. Run that stage, end at a stop card, and exit. You never wait for t
 human in this session; the card is how they reach the next stage.
 
 Read `${CLAUDE_PLUGIN_ROOT}/reference/bindings.md` for how to reach the tracker and
-code host, `${CLAUDE_PLUGIN_ROOT}/reference/routes.md` for the stages and stops, and,
+code host, `${CLAUDE_PLUGIN_ROOT}/reference/routes.md` for the stages, stops, and trust
+rules, and,
 when the stage is `scope`, `acceptance`, `build`, or `fix`,
 `${CLAUDE_PLUGIN_ROOT}/reference/sizing.md`.
 
@@ -25,9 +26,12 @@ Read the item with its comments. The kind is the item's `crucible:<kind>` label;
 has none, classify it per `routes.md` and add the label.
 
 - A stage was given: run it. When `inbox` resends a stage after the human asked for
-  changes, their notes are the comments after the last card; address each one.
+  changes, their notes are the `me` user's comments after the last card, and on a PR
+  their review and review comments; address each one. Other people's comments are
+  context, per the trust rules.
 - No stage given and no crucible card on the item (find cards by piping the comments
-  to `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/card.py parse`): the first stage for its kind.
+  to `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/card.py parse --dir ${CLAUDE_PLUGIN_DATA}`):
+  the first stage for its kind. A deliverable labeled `crucible:scoped` starts at `build`.
 - No stage given and a card exists: the item is waiting on the human. Say so and exit
   without changing anything.
 
@@ -42,9 +46,10 @@ Do exactly the stage's work from `routes.md`, nothing beyond it.
   deliverable, inventory the reference implementation's capability surface from the
   code first and make each capability a row.
 - **build** and **fix:** run the build cycle on a branch named for the item. After each
-  `/gauntlet:review` round, record it:
-  `J --event review --field round=<n> --field raised=<n> --field verified=<n> --field fixed=<n> --field declined=<n>`,
-  adding `--field round_cap_hit=true` on a third round that still had findings. After
+  `/gauntlet:review` round, record one event per lane that reported, from its
+  findings: `J --event review --field lane=<judge> --field round=<n> --field raised=<n> --field fixed=<n> --field declined=<n>`.
+  Add `--field round_cap_hit=true` to each lane's event on a third round that still had
+  findings. After
   opening the PR: `J --event pr --field number=<n> --field lines=<added+deleted>`.
 - **scope:** run `/crucible:scope` on the item.
 - **spike:** run `/crucible:tech-spike` on the item's question.

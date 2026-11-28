@@ -39,13 +39,13 @@ Answer each, citing the numbers:
 | Which review lanes earn their cost? A lane whose findings are mostly declined is noise | `reviewers` |
 | Is work cut too small or too large? Many PRs per item means too small; reverts or escapes on large PRs mean too large | `sizing`, outcomes from step 2 |
 | Where does rework come from? | `rework` |
-| What stalled, and should it be restarted or dropped? | `stalled` |
-| Is the human the bottleneck? | `holds`, `human_wait` |
+| Which workers stalled, and should each be restarted or dropped? | `stalled` |
+| Is the human the bottleneck? | `holds`, `human_wait`, `waiting_long` (cards waiting on the human; never restart these) |
 
 ## 4. Propose
 
 At most five proposals, highest effect first. Each names the file and the change:
-a threshold in `reference/sizing.md`, the hold limit in `skills/dispatch/SKILL.md`, a
+a threshold in `reference/sizing.md`, the hold limit in `reference/routes.md`, a
 lane to cut or re-tier in gauntlet, a stage to drop from `reference/routes.md`. Each
 says which number it moves and what you expect it to move to.
 

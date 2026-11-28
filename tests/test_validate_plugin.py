@@ -98,6 +98,34 @@ def test_skill_naming_a_missing_script_fails():
         _has(errors, "scripts/gone.py")
 
 
+def test_keywords_must_be_a_list():
+    data = _manifest()
+    data["keywords"] = "workflow"
+    _has(validate_plugin.validate(data), "keywords must be an array")
+
+
+def test_missing_frontmatter_and_no_skills_are_reported():
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        (tmp / "skills").mkdir()
+        _has(validate_plugin.validate_skills(tmp), "no skills")
+        _skill_tree(tmp, "bare", "just a body\n")
+        _has(validate_plugin.validate_skills(tmp), "missing frontmatter")
+
+
+def test_a_path_ending_a_sentence_still_resolves():
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        (tmp / "scripts").mkdir()
+        (tmp / "scripts" / "card.py").write_text("")
+        _skill_tree(tmp, "work", "---\nname: work\ndescription: x\n---\nRun ${CLAUDE_PLUGIN_ROOT}/scripts/card.py.\n")
+        assert validate_plugin.validate_skills(tmp) == []
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

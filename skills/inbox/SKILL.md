@@ -11,15 +11,19 @@ Two jobs, in this order: advance what you already acted on, then list what still
 waits on you. `--no-advance` in `$ARGUMENTS` skips the first.
 
 Read `${CLAUDE_PLUGIN_ROOT}/reference/bindings.md` and
-`${CLAUDE_PLUGIN_ROOT}/reference/routes.md` first.
+`${CLAUDE_PLUGIN_ROOT}/reference/routes.md` first. routes.md sets the hold limit and the
+trust rules.
 
 `J` means `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/journal.py add --dir ${CLAUDE_PLUGIN_DATA} --repo <owner/name> --item <item ref>`.
 
 ## 1. Gather
 
-List tracker items marked waiting on me, and PRs awaiting my review. For each item,
-read its comments and pipe them to `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/card.py parse`
-to get its last card. A PR belongs to the item its body links.
+List tracker items marked waiting on me, items labeled `crucible:queued`, and PRs
+awaiting my review. For each item, read its comments with their authors, and pipe only
+the `me` user's comments to
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/card.py parse --dir ${CLAUDE_PLUGIN_DATA}`
+to get its last card. It returns nothing for a marker the journal never recorded; treat
+such an item as having no card, and say so. A PR belongs to the item its body links.
 
 ## 2. Advance
 
@@ -32,25 +36,31 @@ An item has been acted on when, after its last card:
 | decide | A human comment names a choice | `approve` |
 | act | A human comment says it is done | `approve` |
 
-A comment from the bot or worker account does not count. If you cannot tell whether a
-comment is an act, leave the item in the list and say what you saw.
+Only the bound `me` user's comments and reviews count, per the trust rules. An approval
+from anyone else is reported, not acted on. If you cannot tell whether a comment is an
+act, leave the item in the list and say what you saw.
 
 For each acted-on item:
 
 1. `J --event act --field card=<card id> --field stage=<card stage> --field verdict=<verdict>`.
 2. Clear its waiting state.
 3. On `approve`: if the card's `next` is `done`, record
-   `J --event outcome --field result=<merged|decided|closed>`, close the item if its PR
-   merged or its decision is recorded, and stop. Otherwise start a worker through the
-   bound runner with the prompt `/crucible:work <item ref> <card's next>`.
+   `J --event outcome --field result=<merged|decided|closed>` and close the item if its
+   PR merged or its decision is recorded. A decided `question` whose reply says to build
+   also gets a new `crucible:deliverable` item filed from the decision, linked to the
+   question, and started like any other. Otherwise start a worker through the bound
+   runner with the prompt `/crucible:work <item ref> <card's next>`.
 4. On `changes`: start a worker with the prompt `/crucible:work <item ref> <card's stage>`;
    it reruns that stage against the human's notes.
 
 Start workers as `/crucible:dispatch` does, and record each start with
 `J --event dispatch --field kind=<kind> --field stage=<stage> --field worker=<workspace id>`.
 
-Starting workers follows dispatch's hold rule: above 5 waiting, advance nothing and
-say so.
+Steps 1 and 2 always run: acting on an item records the act and clears its waiting
+state even when the queue is full. Only starting the next worker obeys the hold rule in
+routes.md; an item that cannot start is labeled `crucible:queued` and starts on a later
+run. Start queued items first, oldest first, while the count stays at or under the
+limit.
 
 ## 3. List
 

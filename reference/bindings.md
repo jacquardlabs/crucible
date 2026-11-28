@@ -25,8 +25,11 @@ capability has no row and no usable default, say which one and stop.
 | me | dispatch, inbox, work | `@me` on GitHub |
 
 To add or change a binding, edit that table. Offer to write it the first time a
-skill falls back to a default, with the defaults filled in. It is the one file
-crucible writes in a repo, and only with the user's yes.
+skill falls back to a default, with the defaults filled in. It is the only
+configuration crucible writes in a repo, and only with the user's yes.
+
+**Item refs** are written one way everywhere, so the journal can join on them: `#<n>`
+on GitHub, the tracker's own identifier elsewhere (`ENG-123`).
 
 ## Operations
 
@@ -43,6 +46,8 @@ CLI, an MCP server, or an API. The GitHub defaults are given.
 | List waiting on me | `gh issue list --label needs-you --state open --json number,title,url,updatedAt` |
 | PRs awaiting my review | `gh pr list --search "review-requested:@me" --json number,title,url,headRefName` |
 | PR state for an item | `gh pr list --search "<n> in:body" --state all --json number,state,reviewDecision,mergedAt,url` |
+| PR reviews and review comments | `gh pr view <pr> --json reviews,comments` and `gh api repos/<owner/name>/pulls/<pr>/comments` |
+| Who wrote a comment | The `author.login` field in the JSON above; compare it with the bound `me` |
 
 Create the `needs-you` label once if the repo lacks it:
 `gh label create needs-you --color FBCA04 --description "Waiting on a human (crucible)"`.
@@ -69,5 +74,5 @@ each in a new session in its own worktree.
 
 Work state, proposals, task lists, spike briefs, stop cards, and audit findings live
 in the tracker. What a change did lives in its PR description. Worker scratch lives in
-`${CLAUDE_PLUGIN_DATA}/scratch/`. The only repo files crucible writes are code, tests,
-the bindings table, and ADRs for one-way-door decisions.
+the plugin's data directory, under `scratch/`. The only repo files crucible writes are
+code, tests, the bindings table, and ADRs for one-way-door decisions.
