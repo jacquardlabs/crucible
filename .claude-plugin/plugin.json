@@ -1,0 +1,22 @@
+{
+  "name": "crucible",
+  "description": "A principal engineer's AI-native delivery flow. Dispatch many items to parallel workers, see what waits on you in one inbox, cut initiatives into deliverable-sized work, test technical choices in time-boxed spikes, and let the flow diagnose itself from its own journal. Review and simplification run through gauntlet and exorcist.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Jacquard Labs"
+  },
+  "repository": "https://github.com/jacquardlabs/crucible",
+  "license": "MIT",
+  "keywords": [
+    "orchestration",
+    "workflow",
+    "planning",
+    "spike",
+    "trade-study",
+    "parallel-agents"
+  ],
+  "dependencies": [
+    "gauntlet",
+    "exorcist"
+  ]
+}

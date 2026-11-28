@@ -1,0 +1,5 @@
+python-semantic-release==10.6.1
+# Floors past known advisories in the transitive closure (gauntlet, 2026-11-27).
+gitpython>=3.2.1
+certifi>=2026.10.18
+urllib3>=2.8.0
